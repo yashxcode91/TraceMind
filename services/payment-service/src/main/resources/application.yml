@@ -5,6 +5,9 @@ spring:
   application:
     name: payment-service
 
+security:
+  service-api-key: ${SERVICE_API_KEY:}
+
 services:
   notification:
     url: ${NOTIFICATION_SERVICE_URL:http://localhost:8084}

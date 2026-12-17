@@ -21,10 +21,9 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Phase 8: /admin/restock and /admin/inventory are the actuation and inspection
- * surface auto-remediation writes to, so they are no longer open. Only callers
- * presenting the shared SERVICE_API_KEY may reach them; /inventory/reserve stays
- * open because order-service calls it as part of the normal request path.
+ * Inventory and admin routes are internal service surfaces. Only callers
+ * presenting the shared SERVICE_API_KEY may reach them; actuator health remains
+ * open for the container healthcheck.
  */
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE + 10)
@@ -60,7 +59,7 @@ public class ServiceKeyFilter extends OncePerRequestFilter {
                     "SERVICE_API_KEY is only " + serviceApiKey.length() + " characters; at least "
                             + MIN_LENGTH + " are required.");
         }
-        log.info("Service key loaded; /admin/** requires the {} header", HEADER);
+        log.info("Service key loaded; protected endpoints require the {} header", HEADER);
     }
 
     private static boolean isPlaceholder(String value) {
@@ -73,7 +72,8 @@ public class ServiceKeyFilter extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        return !request.getRequestURI().startsWith("/admin");
+        String path = request.getRequestURI();
+        return "/actuator/health".equals(path) || path.startsWith("/actuator/health/");
     }
 
     @Override

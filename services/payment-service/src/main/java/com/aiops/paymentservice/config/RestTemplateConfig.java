@@ -2,6 +2,7 @@ package com.aiops.paymentservice.config;
 
 import com.aiops.paymentservice.filter.TraceIdFilter;
 import org.slf4j.MDC;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.web.client.RestTemplateBuilder;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -14,12 +15,15 @@ import java.time.Duration;
 public class RestTemplateConfig {
 
     @Bean
-    public RestTemplate restTemplate(RestTemplateBuilder builder) {
+    public RestTemplate restTemplate(
+            RestTemplateBuilder builder,
+            @Value("${security.service-api-key}") String serviceApiKey) {
         ClientHttpRequestInterceptor traceIdInterceptor = (request, body, execution) -> {
             String traceId = MDC.get(TraceIdFilter.MDC_TRACE_ID_KEY);
             if (traceId != null) {
-                request.getHeaders().add(TraceIdFilter.TRACE_ID_HEADER, traceId);
+                request.getHeaders().set(TraceIdFilter.TRACE_ID_HEADER, traceId);
             }
+            request.getHeaders().set("X-Service-Key", serviceApiKey);
             return execution.execute(request, body);
         };
 

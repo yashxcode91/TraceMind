@@ -23,7 +23,8 @@ import java.util.Set;
 /**
  * Phase 8: /admin/** is the actuation surface auto-remediation writes to, so it
  * is no longer open. Only callers presenting the shared SERVICE_API_KEY may
- * reach it; /orders stays open because it is the application's own API.
+ * reach it. Order submission stays open as the application gateway, but the
+ * order lookup endpoint is protected because it returns customer/order data.
  */
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE + 10)
@@ -59,7 +60,7 @@ public class ServiceKeyFilter extends OncePerRequestFilter {
                     "SERVICE_API_KEY is only " + serviceApiKey.length() + " characters; at least "
                             + MIN_LENGTH + " are required.");
         }
-        log.info("Service key loaded; /admin/** requires the {} header", HEADER);
+        log.info("Service key loaded; admin and order lookup endpoints require the {} header", HEADER);
     }
 
     private static boolean isPlaceholder(String value) {
@@ -72,7 +73,10 @@ public class ServiceKeyFilter extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        return !request.getRequestURI().startsWith("/admin");
+        String path = request.getRequestURI();
+        boolean adminPath = path.startsWith("/admin");
+        boolean orderLookup = "GET".equalsIgnoreCase(request.getMethod()) && path.startsWith("/orders/");
+        return !adminPath && !orderLookup;
     }
 
     @Override
