@@ -1,22 +1,30 @@
-# TraceMind: Autonomous Log Anomaly Detection & Self-Healing AIOps Platform
+# TraceMind
 
-[![Architecture: Microservices](https://img.shields.io/badge/Architecture-Distributed%20Microservices-blue.svg)](#architecture)
-[![ML: PyTorch LSTM Autoencoder](https://img.shields.io/badge/ML-PyTorch%20LSTM%20Autoencoder-EE4C2C.svg)](#core-components)
-[![LLM: Ollama Qwen 2.5](https://img.shields.io/badge/GenAI-Ollama%20Qwen%202.5%203B-purple.svg)](#root-cause-analysis)
-[![Messaging: Apache Kafka](https://img.shields.io/badge/Streaming-Apache%20Kafka-black.svg)](#streaming-pipeline)
-[![Framework: Spring Boot 3.3](https://img.shields.io/badge/Backend-Spring%20Boot%203.3-green.svg)](#tech-stack)
-[![Frontend: React + Vite](https://img.shields.io/badge/Dashboard-React%2018%20%2B%20Vite-61DAFB.svg)](#live-operations-dashboard)
+[![Architecture: Microservices](https://img.shields.io/badge/Architecture-Microservices-blue.svg)](#system-architecture)
+[![Anomaly Detection: LSTM](https://img.shields.io/badge/Detection-LSTM%20Autoencoder-EE4C2C.svg)](#benchmark-results)
+[![Local LLM: Ollama](https://img.shields.io/badge/LLM-Ollama%20Qwen%202.5-purple.svg)](#local-diagnosis-and-remediation)
+[![Streaming: Kafka](https://img.shields.io/badge/Streaming-Apache%20Kafka-black.svg)](#streaming-pipeline)
+[![Backend: Spring Boot](https://img.shields.io/badge/Backend-Spring%20Boot%203.3-green.svg)](#technology-stack)
+[![Dashboard: React](https://img.shields.io/badge/Dashboard-React%2018%20%2B%20Vite-61DAFB.svg)](#dashboard)
 
-**TraceMind** is an enterprise-grade, fully self-hosted AIOps platform that unifies **Distributed Tracing**, **Deep Learning (LSTM Autoencoder)**, and **Local Generative AI (LLM)** into an autonomous closed-loop operations pipeline. 
+**TraceMind** is a local-first AIOps demonstration project. It correlates structured logs across a small Spring Boot service stack, scores transaction sequences with an LSTM autoencoder, and uses a locally hosted language model to produce incident reports. A small set of allow-listed playbooks can change runtime configuration or restock demo inventory after a confidence check and a follow-up verification.
 
-It continuously monitors multi-service transactional paths, detects subtle logic-level anomalies without keyword dependence, performs contextual root cause analysis (RCA), and safely executes automated remediation with independent verification and instant rollback.
+The payment, inventory, and notification services are simulations. The project is intended for local development and evaluation, not as a production payment or inventory system.
 
----
+## Contents
 
-## Author & Project Lead
-
-Developed and maintained by **Yash Rai**.  
-GitHub Repository: [https://github.com/yashxcode91/TraceMind](https://github.com/yashxcode91/TraceMind)
+- [Problem statement](#problem-statement--motivation)
+- [Quick start](#quick-start)
+- [System architecture](#system-architecture)
+- [Dashboard](#dashboard)
+- [Technology stack](#technology-stack)
+- [Benchmark results](#benchmark-results)
+- [Live demonstration](#live-demonstration-walkthrough)
+- [Limitations and runtime state](#limitations-and-runtime-state)
+- [Running tests](#running-tests)
+- [Repository structure](#repository-structure)
+- [Engineering design decisions](#engineering-design-decisions)
+- [Maintainer](#maintainer)
 
 ---
 
@@ -31,127 +39,13 @@ In distributed microservice architectures, transactions traverse isolated networ
 
 ---
 
-## System Architecture
+## Quick Start
 
-```mermaid
-flowchart TD
-    subgraph SVC["Microservices Layer · Spring Boot (Propagated Trace Context)"]
-        direction LR
-        OS["order-service<br/>:8081"] -->|X-Trace-Id| PS["payment-service<br/>:8082"]
-        OS -->|X-Trace-Id| IS["inventory-service<br/>:8083"]
-        PS -->|X-Trace-Id| NS["notification-service<br/>:8084"]
-    end
+### Prerequisites
 
-    SVC -->|"Structured JSON (stdout)"| FB["Filebeat (Docker Autodiscover)"]
-    FB -->|Produce| KAF[("Apache Kafka · topic: logs")]
-
-    subgraph AD["Anomaly Detection Engine (:8000)"]
-        direction LR
-        DR["Drain3 Template Mining"] --> LS["LSTM Autoencoder (Reconstruction Error)"]
-    end
-
-    KAF -->|Consume| DR
-
-    subgraph RCA["GenAI RCA & Remediation Agent (:8100)"]
-        direction LR
-        LLM["Ollama Qwen 2.5 (3B)<br/>Structured Diagnostic Report"] --> GATE{"Confidence >= 0.85<br/>AND Known Pattern?"}
-    end
-
-    LS -->|"GET /anomalies"| LLM
-
-    GATE -->|No| DIAG["DIAGNOSED_ONLY<br/>Audit & Human Queue"]
-    GATE -->|Yes| APPLY["Apply Remediation · POST /admin/config"]
-    APPLY --> VER["Active Verification Test"]
-    VER -->|"Verification Succeeded"| OK["AUTO_RESOLVED"]
-    VER -->|"Verification Failed"| RB["Automated Rollback"] --> ESC["ESCALATED_TO_HUMAN"]
-
-    APPLY -.->|"Actuation"| SVC
-    LS --> DASH["Operations Dashboard (:3000)"]
-    GATE --> DASH
-```
-
-### Architectural Highlights
-
-1. **Deterministic Edge Tracing:** Gateway generates a unique `traceId` injected into the SLF4J MDC, propagated across downstream calls via servlet filters and HTTP client interceptors.
-2. **Zero-Code Instrumentation Ingestion:** Microservices emit structured JSON logs to `stdout`. Filebeat leverages Docker autodiscovery to harvest, parse, and partition logs into Apache Kafka keyed by `traceId`.
-3. **Unsupervised Neural Anomaly Scoring:** Drain3 extracts structured log templates. An LSTM Autoencoder scores sequences based on reconstruction error against learned normal operational distributions.
-4. **Local Generative AI Root Cause Analysis:** A local quantized LLM (`qwen2.5:3b`) receives the parsed sequence, topology graph, and error metrics, outputting deterministic JSON containing the root cause, affected services, and recommended remediations.
-5. **Fail-Safe Closed-Loop Remediation:** High-confidence playbooks actuate runtime configuration changes, trigger verification checks, and automatically roll back if post-fix validations fail.
-
----
-
-## User Interface & Operational Console
-
-The platform provides a reactive, single-page operations console built with React 18 and Vite, reverse-proxied via Nginx.
-
-### Landing Overview & Pipeline Showcase
-![Landing Overview](docs/screenshots/landing.png)
-*Public overview showing architecture walkthrough, benchmark comparisons, and system capabilities.*
-
-### Secure Authentication & Role-Based Access Control
-![Authentication Console](docs/screenshots/login.png)
-*Role-Based Access Control (ADMIN, ENGINEER, VIEWER) enforced by backend JWT cookies.*
-
-### Operations Management Dashboard
-![Operations Console](docs/screenshots/dashboard.png)
-*Interactive topology visualization, real-time anomaly timeline, GenAI incident report cards, and autonomous remediation audit trail.*
-
----
-
-## Technology Stack
-
-| Layer | Component | Technical Specification |
-|---|---|---|
-| **Microservices** | Java 17 / Spring Boot | Spring Boot 3.3.2, SLF4J MDC, Logstash Logback Encoder |
-| **Distributed Tracing** | Hand-rolled Trace Context | Servlet Filters + `RestTemplate` Interceptors (HTTP header `X-Trace-Id`) |
-| **Log Streaming** | Filebeat & Apache Kafka | Filebeat 8.13.4 (JSON driver), Confluent Kafka 7.6.1 + Zookeeper |
-| **Template Parsing** | Drain3 Engine | Online template extraction, fixed-depth parse trees |
-| **Anomaly Detection** | PyTorch Deep Learning | Bidirectional/Stacked LSTM Autoencoder (16.2K params, CPU-optimized) |
-| **Root Cause Analysis** | Generative AI | Ollama runtime, `qwen2.5:3b` quantized weights, JSON Schema validation |
-| **Remediation Agent** | Python / FastAPI | FastAPI 0.111, SQLite audit store, dynamic HTTP playbooks |
-| **Frontend UI** | React 18 / Vite | Single-page application, custom CSS design system, Nginx reverse proxy |
-| **Container Runtime** | Docker Compose | 13 multi-container services, unified internal bridge network |
-
----
-
-## Empirical Evaluation & Benchmarks
-
-The system was evaluated against both synthetic multi-service fault scenarios and the industry-standard **LogHub HDFS** benchmark dataset. Comprehensive results and curves are documented in [`benchmark/RESULTS.md`](benchmark/RESULTS.md).
-
-### 1. Public Benchmark: LogHub HDFS_v1
-- **Dataset Size:** 50,000 blocks (1,464 anomalous; 2.93% natural fault incidence).
-- **Hold-out Evaluation:** 9,708 normal sequences, 1,464 anomalous sequences.
-- **ROC-AUC:** **0.7930** | **Average Precision:** **0.5974**
-
-| Metric | LSTM Autoencoder (Validation p99) | Standard Keyword Baseline (`ERROR`/`WARN`) | Improvement |
-|---|---|---|---|
-| **Precision** | **0.839** | 0.304 | **+176%** |
-| **Recall** | 0.374 | **0.656** | — |
-| **F1-Score** | **0.517** | 0.416 | **+24.3%** |
-| **False-Positive Rate** | **1.1%** (105 false alarms) | 22.7% (2,200 false alarms) | **21× Reduction in False Alarms** |
-
-> **Key Finding:** In enterprise log monitoring, high false-positive rates cause alert fatigue. TraceMind delivers a **21× reduction in false alarms** compared to standard regex/keyword approaches while preserving high operational precision.
-
-### 2. End-to-End Microservice Fault Injection (TraceMind Stack)
-Evaluation across 400 labeled transactions (300 healthy baselines + 4 distinct fault categories × 25 repetitions):
-
-| Fault Classification | TraceMind LSTM (Default v1) | Experimental (v2) | Keyword Baseline |
-|---|---|---|---|
-| `amount_zero` (Payload validation failure) | **1.000** | 1.000 | 1.000 |
-| `notification_down` (Downstream outage) | **1.000** | 1.000 | 1.000 |
-| `out_of_stock` (Business logic failure) | **1.000** | 1.000 | 1.000 |
-| `inventory_latency` (Silent performance drift) | 0.200 | **1.000** | **0.000 (Complete Miss)** |
-| **Overall F1-Score** | **0.8421** | **0.9479** | **0.8571** |
-| **Overall False-Positive Rate** | **3.3%** | 3.7% | **0.0%** |
-
----
-
-## Quick Start & Deployment Guide
-
-### System Prerequisites
-- **Docker Engine:** Version 24+ and Docker Compose v2.
-- **Memory Allocation:** Minimum **10 GB RAM** assigned to Docker runtime (crucial for Kafka, microservice JVMs, and local LLM execution).
-- **Disk Space:** Minimum 5 GB free disk.
+- Docker Engine 24+ with Docker Compose v2.
+- At least 10 GB RAM allocated to Docker for Kafka, the JVM services, and local model inference.
+- At least 5 GB free disk space. The first startup downloads the `qwen2.5:3b` model.
 
 #### Configuring Docker Memory (Windows WSL2)
 Create or update `%USERPROFILE%\.wslconfig`:
@@ -164,7 +58,7 @@ Apply via PowerShell: `wsl --shutdown` and restart Docker Desktop. *(On macOS, a
 
 ---
 
-### Step 1: Clone Repository & Configure Environment
+### 1. Clone and configure
 
 ```bash
 git clone https://github.com/yashxcode91/TraceMind.git
@@ -172,57 +66,220 @@ cd TraceMind
 cp .env.example .env
 ```
 
-Generate secure credentials for `.env`:
+Generate two values and paste them into `.env`, replacing the example values:
+
 ```bash
-# Generate secrets
-JWT_SECRET=$(openssl rand -hex 32)
-SERVICE_API_KEY=$(openssl rand -hex 24)
+openssl rand -hex 32
+openssl rand -hex 24
 ```
 
-Configure `.env` variables:
+Set the following values in `.env`:
+
 ```dotenv
-JWT_SECRET=<generated_32_byte_secret>
-SERVICE_API_KEY=<generated_24_byte_secret>
+JWT_SECRET=<paste-first-output>
+SERVICE_API_KEY=<paste-second-output>
 ADMIN_USERNAME=admin
-ADMIN_PASSWORD=your_secure_password
+ADMIN_PASSWORD=<choose-a-unique-password-of-at-least-8-characters>
 JWT_TTL_MINUTES=60
 SESSION_COOKIE_SECURE=false
 ```
 
----
+`SESSION_COOKIE_SECURE=false` is for the local HTTP setup. Set it to `true` only when the dashboard is served over HTTPS. The example values are rejected at startup until you replace them.
 
-### Step 2: Launch Platform Services
+### 2. Start the stack
 
 #### Standard CPU Mode (Default)
 ```bash
 docker compose up -d --build
 ```
 
-#### NVIDIA GPU Accelerated Mode
-If an NVIDIA GPU with the Container Toolkit is present, offload LLM inference to accelerate diagnosis (~47s CPU down to ~4s GPU):
+#### NVIDIA GPU mode
+
+If the host has an NVIDIA GPU and NVIDIA Container Toolkit, use the override:
+
 ```bash
 docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d --build
 ```
 
-On initial startup, an init container automatically pulls the quantized `qwen2.5:3b` model into persistent storage.
+The CPU and GPU timings in the benchmark report are measurements from one machine, not a performance guarantee. On the first startup, `ollama-init` downloads `qwen2.5:3b` into the persistent Ollama volume. Check progress with `docker compose logs -f ollama-init`.
 
----
+### 3. Open the dashboard
 
-### Step 3: Access Platform Endpoints
+Open `http://localhost:3000` and sign in with the administrator credentials from `.env`. The dashboard landing page does not require login; operational pages do.
 
-Verify container status:
+Check service status with:
+
 ```bash
 docker compose ps
 ```
 
-| Service | Access URL | Authentication / Protocol |
+### Local endpoints and access
+
+Every published port in the Compose file is bound to `127.0.0.1`. The payment and notification services have no host-published ports; they are reachable only on the Compose network.
+
+| Service | Local URL | Access |
 |---|---|---|
-| **Web Console** | `http://localhost:3000` | Public landing page; `/app` requires login |
-| **Order Gateway API** | `POST http://localhost:8081/orders` | Public application gateway |
-| **Anomaly Detection API** | `http://localhost:8000/anomalies` | `X-Service-Key` or Session Cookie |
-| **RCA Agent API** | `http://localhost:8100/incidents` | `X-Service-Key` or Session Cookie |
-| **Order Runtime Admin** | `http://localhost:8081/admin/config` | `X-Service-Key` Header |
-| **Inventory Admin** | `http://localhost:8083/admin/inventory` | `X-Service-Key` Header |
+| Dashboard | `http://localhost:3000` | Login required for operations pages |
+| Order gateway | `POST http://localhost:8081/orders` | No application login; request validation applies |
+| Order lookup | `GET http://localhost:8081/orders/{id}` | `X-Service-Key` required |
+| Anomaly detector | `http://localhost:8000/anomalies` | Session cookie or `X-Service-Key` |
+| RCA agent | `http://localhost:8100/incidents` | Session cookie or `X-Service-Key` |
+| Order admin | `http://localhost:8081/admin/config` | `X-Service-Key` required |
+| Inventory admin | `http://localhost:8083/admin/inventory` | `X-Service-Key` required |
+| Kafka (host tools) | `localhost:9092` | Local development only |
+| Ollama (host tools) | `http://localhost:11434` | Local development only |
+
+The order gateway accepts only `PROD-1`, `PROD-2`, and `PROD-3`; quantity must be 1–10,000 and amount must be from 0 to 1,000,000 with at most two decimal places. The zero amount is retained for the failure demonstration. Inventory and internal service requests also require the shared service key.
+
+| Role | Permissions |
+|---|---|
+| `ADMIN` | View, acknowledge, trigger scenarios, manage users |
+| `ENGINEER` | View and acknowledge |
+| `VIEWER` | View only |
+
+### Submit a sample order
+
+```bash
+curl -X POST http://localhost:8081/orders \
+  -H 'Content-Type: application/json' \
+  -d '{"customerId":"local-demo","productId":"PROD-1","quantity":1,"amount":199.00}'
+```
+
+The response includes the generated trace ID. You can also run the normal, out-of-stock, and zero-amount scenarios from the dashboard's Manual Trigger panel.
+
+### Stop the stack
+
+```bash
+docker compose down
+```
+
+The named volumes keep the Ollama model and RCA user database. `docker compose down -v` also deletes those volumes.
+
+---
+
+## System Architecture
+
+```mermaid
+flowchart TD
+    subgraph SVC["Demo services · Spring Boot"]
+        direction LR
+        OS["order-service<br/>:8081"] -->|X-Trace-Id| PS["payment-service<br/>:8082"]
+        OS -->|X-Trace-Id| IS["inventory-service<br/>:8083"]
+        PS -->|X-Trace-Id| NS["notification-service<br/>:8084"]
+    end
+
+    SVC -->|"Structured JSON (stdout)"| FB["Filebeat (Docker Autodiscover)"]
+    FB -->|Produce| KAF[("Apache Kafka · topic: logs")]
+
+    subgraph AD["Anomaly detector · :8000"]
+        direction LR
+        DR["Drain3 Template Mining"] --> LS["LSTM Autoencoder (Reconstruction Error)"]
+    end
+
+    KAF -->|Consume| DR
+
+    subgraph RCA["RCA agent · :8100"]
+        direction LR
+        LLM["Ollama Qwen 2.5 (3B)<br/>Incident report"] --> GATE{"Confidence >= 0.85<br/>and known playbook?"}
+    end
+
+    LS -->|"GET /anomalies · polled by agent"| LLM
+
+    GATE -->|No| DIAG["DIAGNOSED_ONLY"]
+    GATE -->|Yes| APPLY["Apply allow-listed playbook"]
+    APPLY --> VER["Verify with a follow-up request"]
+    VER -->|"Verified"| OK["AUTO_RESOLVED"]
+    VER -->|"Not verified"| RB["Undo when safe"] --> ESC["ESCALATED_TO_HUMAN"]
+    RB -->|"No safe undo"| ESC
+
+    APPLY -.->|"config or restock"| SVC
+    LS --> DASH["Operations Dashboard (:3000)"]
+    GATE --> DASH
+```
+
+### Architectural Highlights
+
+1. **Request correlation:** The order gateway generates a UUID for each request and propagates it through the Spring services in the `X-Trace-Id` header and SLF4J MDC. Client-provided trace IDs are ignored at the gateway.
+2. **Log streaming:** Services write structured JSON to `stdout`. Filebeat discovers labeled containers and sends log events to Kafka, keyed by trace ID.
+3. **Anomaly scoring:** Drain3 mines log templates. The LSTM autoencoder scores each assembled transaction sequence against its learned baseline; the score uses event structure, service identity, timing, and log level.
+4. **Local diagnosis:** The RCA agent polls the detector and asks the local `qwen2.5:3b` model for a structured incident report using the log sequence and static service topology.
+5. **Guarded remediation:** An action requires confidence of at least `0.85` and a match to a registered playbook. The agent verifies the result with a follow-up request. It reverses the configuration playbook when verification fails; inventory restocks have no safe automatic undo and are escalated instead.
+
+### Streaming Pipeline
+
+The anomaly detector consumes Kafka topic `logs`, groups events by the gateway-generated trace ID, waits for the trace to go idle, and then scores it. The detector exposes recent anomalies through `/anomalies`; the RCA agent reads that feed using the shared service key.
+
+### Local Diagnosis and Remediation
+
+Ollama runs locally in the Compose stack. The model returns a report; it does not choose arbitrary shell commands or endpoints. Only the registered `reject_invalid_amount` and `restock_inventory` playbooks can act. Incident reports and remediation evidence are kept in the RCA agent's bounded in-memory incident list.
+
+---
+
+## Dashboard
+
+The React 18 and Vite dashboard is served by Nginx. Its landing page is unauthenticated; operational pages use backend-issued JWT session cookies and role checks.
+
+### Landing page
+![Landing Overview](docs/screenshots/landing.png)
+*Project overview and pipeline walkthrough.*
+
+### Sign-in
+![Authentication Console](docs/screenshots/login.png)
+*Login using the administrator credentials configured in `.env`.*
+
+### Operations console
+![Operations Console](docs/screenshots/dashboard.png)
+*Service topology, anomaly timeline, incident reports, trigger controls, and remediation history.*
+
+---
+
+## Technology Stack
+
+| Layer | Component | Technical Specification |
+|---|---|---|
+| **Microservices** | Java 17 / Spring Boot | Spring Boot 3.3.2, SLF4J MDC, Logstash Logback Encoder |
+| **Request correlation** | Hand-rolled trace context | Servlet filters + `RestTemplate` interceptors using `X-Trace-Id`; not OpenTelemetry spans |
+| **Log streaming** | Filebeat & Apache Kafka | Filebeat 8.13.4 Docker autodiscovery, Kafka 7.6.1, Zookeeper |
+| **Template Parsing** | Drain3 Engine | Online template extraction, fixed-depth parse trees |
+| **Anomaly Detection** | PyTorch Deep Learning | Bidirectional/Stacked LSTM Autoencoder (16.2K params, CPU-optimized) |
+| **Root cause analysis** | Local generative AI | Ollama with `qwen2.5:3b`, JSON-mode output, required-field validation |
+| **Remediation agent** | Python / FastAPI | FastAPI 0.111, SQLite user store, fixed HTTP playbooks; incidents are held in memory |
+| **Frontend UI** | React 18 / Vite | Single-page application, custom CSS design system, Nginx reverse proxy |
+| **Container runtime** | Docker Compose | 13 service definitions, including two one-shot initialization jobs |
+
+---
+
+## Benchmark Results
+
+Results are from a 50,000-block LogHub HDFS_v1 sample and one 400-transaction fault-injection run. Full methodology, confusion matrices, limitations, and plots are in [`benchmark/RESULTS.md`](benchmark/RESULTS.md). These figures describe those evaluations, not expected production performance.
+
+### LogHub HDFS_v1
+
+The held-out set contains 9,708 normal and 1,464 anomalous sequences. ROC-AUC is **0.7930** and average precision is **0.5974**.
+
+| Metric | LSTM (validation p99 threshold) | Keyword baseline (`ERROR`/`WARN`/`Exception`) |
+|---|---|---|---|
+| Precision | **0.839** | 0.304 |
+| Recall | 0.374 | **0.656** |
+| F1 | **0.517** | 0.416 |
+| False-positive rate | **1.1%** (105) | 22.7% (2,200) |
+
+At this operating point, the model produced about **21 times fewer false positives** than the keyword baseline, with lower recall. This is a result on the sampled HDFS dataset; it should not be generalized to other log sources without evaluation.
+
+### Microservice fault injection
+
+One run covered 400 transactions: 300 normal and 25 in each of four injected fault categories.
+
+| Per-fault recall | Default v1 | Experimental v2 | Keyword baseline |
+|---|---|---|---|
+| `amount_zero` | 1.000 | 1.000 | 1.000 |
+| `notification_down` | 1.000 | 1.000 | 1.000 |
+| `out_of_stock` | 1.000 | 1.000 | 1.000 |
+| `inventory_latency` | 0.200 | **1.000** | 0.000 |
+| Overall F1 | 0.8421 | **0.9479** | 0.8571 |
+| Overall false-positive rate | 3.3% | 3.7% | 0.0% |
+
+The v2 model is experimental and is **not** the shipped default. The benchmark report documents cold-start false positives and the limits of this single-run comparison.
 
 ---
 
@@ -231,15 +288,46 @@ docker compose ps
 Log in to the console (`http://localhost:3000/login`) using the credentials defined in your `.env`. Navigate to the **Manual Trigger Panel** to execute realistic failure scenarios:
 
 1. **Baseline Transaction (`Normal Order`):**
-   * Dispatches a normal transaction for `PROD-1` ($199.00).
-   * Verified across all 4 services under a common `traceId`. No anomaly is triggered.
+   * Sends a transaction for `PROD-1` with quantity 1 and amount 199.00.
+   * The gateway creates a trace ID and passes it across the downstream services.
 2. **Logic Fault (`Out-of-Stock Order`):**
-   * Attempts to reserve quantity 5 of `PROD-3` when stock is capped at 2.
-   * Demonstrates an inconsistent partial failure: payment succeeds, but inventory reservation fails. Flagged at ~0.32 reconstruction error; RCA identifies `inventory-service` with >90% confidence.
-3. **Closed-Loop Self-Healing (`Payment Zero Failure`):**
-   * Injects an order with amount `0.0`.
-   * The anomalous trace is flagged. The GenAI RCA identifies the invalid parameter payload and triggers remediation playbook `reject_invalid_amount`.
-   * **Verification & Healing:** The agent invokes `POST /admin/config` on `order-service`, installs input validation at the gateway, and tests a follow-up invalid transaction. Once confirmed (`REJECTED_AT_GATEWAY`), incident state shifts to `AUTO_RESOLVED`.
+   * Attempts to reserve 5 units of `PROD-3`, which starts with 2 units.
+   * Demonstrates a partial failure: the mock payment succeeds, then inventory rejects the reservation. If the detector and RCA agent classify the trace, the `restock_inventory` playbook can add demo stock.
+3. **Gateway Validation Remediation (`Payment Zero Failure`):**
+   * Sends an order with amount `0.0`, which the mock payment service declines.
+   * If diagnosed with sufficient confidence, the `reject_invalid_amount` playbook enables the gateway's `rejectZeroAmount` runtime flag and verifies it with another zero-amount request.
+   * A successful verification records `AUTO_RESOLVED`; a failed verification attempts to restore the flag and escalates the incident.
+
+The detector and LLM are probabilistic components. The dashboard's incident outcome and score can vary with model state, timing, and the logs observed.
+
+To reset the order runtime flag and seeded stock before repeating the fault scenarios, run `docker compose restart order-service inventory-service`.
+
+---
+
+## Limitations and Runtime State
+
+- Payment processing is simulated; no money is charged. Notifications are mock log messages, not email, SMS, or push delivery.
+- Order records and inventory stock are in memory and reset when their services restart. Restarting `inventory-service` restores the seeded stock.
+- The RCA agent stores users in SQLite, but its bounded incident and remediation history is in memory and is lost when the agent restarts.
+- `restock_inventory` changes demo stock. If verification fails, there is no safe automatic inverse; the added stock remains and the incident is escalated.
+- The default detector is model v1. Model v2 is experimental and has shown cold-start false positives; see the benchmark report before trying it.
+- Docker Compose publishes host ports on loopback and uses local HTTP. A remote deployment needs a separately configured TLS reverse proxy, secure cookies, and network policy; those deployment steps are not provided here.
+
+---
+
+## Running Tests
+
+The project test target runs Python unit tests for the detector and RCA agent, static Compose configuration checks, Maven tests for all four Java services, and Node tests for dashboard utilities. It does not start Docker, Kafka, or Ollama.
+
+You need Python 3.11+, Java 17+, Maven, Node.js, and npm. Create a virtual environment, install the Python test dependencies, then run:
+
+```bash
+python3 -m venv .venv
+.venv/bin/python -m pip install -r tests/requirements-test.txt
+make test PYTHON_BIN=.venv/bin/python
+```
+
+You can run individual suites with `python -m unittest discover -s tests -v` from `anomaly-detector/` or `rca-agent/`, `mvn test` from a Java service directory, and `npm test` from `dashboard/`.
 
 ---
 
@@ -249,9 +337,9 @@ Log in to the console (`http://localhost:3000/login`) using the credentials defi
 TraceMind/
 ├── services/                     # Microservice Implementations (Java 17, Spring Boot 3.3)
 │   ├── order-service/            # Gateway entry point, validation filter & runtime actuation
-│   ├── payment-service/          # Transaction processing & downstream notification trigger
+│   ├── payment-service/          # Simulated payment and best-effort notification call
 │   ├── inventory-service/        # Stock management & reservation logic
-│   └── notification-service/     # Asynchronous leaf notification mock
+│   └── notification-service/     # Notification mock that writes to the service log
 ├── log-pipeline/                 # Log Harvesting & Stream Ingestion (Filebeat -> Kafka)
 ├── anomaly-detector/             # Unsupervised Anomaly Engine (FastAPI, Drain3, PyTorch)
 │   ├── app/                      # Feature extractor, LSTM model definition, scoring engine
@@ -267,6 +355,9 @@ TraceMind/
 │   └── RESULTS.md                # Full benchmarking methodology and evaluation logs
 ├── docker-compose.yml            # Primary multi-container definition (13 services)
 ├── docker-compose.gpu.yml        # NVIDIA container toolkit GPU override configuration
+├── Makefile                      # `make test` entry point
+├── scripts/test-all.sh           # Runs all local test suites
+├── tests/                         # Compose configuration tests and Python test dependencies
 └── .env.example                  # Environment configuration template
 ```
 
@@ -274,13 +365,13 @@ TraceMind/
 
 ## Engineering Design Decisions
 
-- **Deterministic Distributed Tracing:** Rather than introducing heavy dependencies like OpenTelemetry agents, tracing utilizes lightweight SLF4J MDC injection and custom servlet filters, guaranteeing deterministic behavior across container hops.
-- **Unsupervised Anomaly Formulation:** Real-world systems rarely provide labeled anomaly corpora. Training the LSTM autoencoder strictly on healthy traffic ensures any structural disruption (omitted calls, misordered handoffs, anomalous latency) natively triggers reconstruction degradation.
-- **Defensive LLM Autonomy:** LLMs are prone to hallucinations. TraceMind enforces strict guardrails: actions require `>= 0.85` model confidence, must match pre-approved deterministic playbooks, execute independent verification checks, and retain automated rollback capability.
+- **Trace correlation:** The project uses generated UUIDs, SLF4J MDC, servlet filters, and HTTP interceptors to correlate requests without adding an OpenTelemetry SDK.
+- **Unsupervised scoring:** The default model is trained on healthy sequences. Structural differences can increase reconstruction error, but the detector still requires calibration and operational review.
+- **Bounded playbooks:** The agent checks confidence, requires a matching registered playbook, and verifies actions with a follow-up request. Rollback depends on the action: configuration can be reverted, while an inventory addition is escalated if verification fails.
 
 ---
 
-## License & Attribution
+## Maintainer
 
 Developed and maintained by **Yash Rai**.  
 For inquiries, contributions, or discussions, please visit [https://github.com/yashxcode91/TraceMind](https://github.com/yashxcode91/TraceMind).
