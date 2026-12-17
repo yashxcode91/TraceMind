@@ -1,5 +1,6 @@
 import logging
 import os
+import re
 import sqlite3
 import threading
 import time
@@ -89,8 +90,8 @@ def list_users():
 
 def create_user(username: str, password: str, role: str) -> dict:
     username = (username or "").strip()
-    if len(username) < 3:
-        raise UserError("Username must be at least 3 characters.")
+    if not re.fullmatch(r"[A-Za-z0-9._@-]{3,64}", username):
+        raise UserError("Username must be 3-64 letters, digits, dots, underscores, @ signs, or hyphens.")
     if len(password or "") < 8:
         raise UserError("Password must be at least 8 characters.")
     if role not in ROLES:

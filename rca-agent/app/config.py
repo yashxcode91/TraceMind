@@ -72,7 +72,9 @@ def require_secret(name: str, min_length: int = 1) -> str:
 
 JWT_SECRET = require_secret("JWT_SECRET", min_length=32)
 SERVICE_API_KEY = require_secret("SERVICE_API_KEY", min_length=16)
-ADMIN_USERNAME = require_secret("ADMIN_USERNAME", min_length=3)
+ADMIN_USERNAME = os.environ.get("ADMIN_USERNAME", "").strip()
+if not 3 <= len(ADMIN_USERNAME) <= 120:
+    raise MissingSecretError("ADMIN_USERNAME must be between 3 and 120 characters.")
 ADMIN_PASSWORD = require_secret("ADMIN_PASSWORD", min_length=8)
 
 JWT_ALGORITHM = "HS256"

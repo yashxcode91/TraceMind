@@ -14,15 +14,23 @@ import org.springframework.web.client.RestClientException;
 
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.LinkedHashMap;
 
 @Service
 public class OrderService {
 
     private static final Logger log = LoggerFactory.getLogger(OrderService.class);
 
-    // Phase 1 has no database - orders live in memory for the lifetime of the process.
-    private final Map<String, Order> orders = new ConcurrentHashMap<>();
+    // The demo has no database; cap the access-ordered cache so public order
+    // traffic cannot grow heap use without bound.
+    private static final int MAX_STORED_ORDERS = 10_000;
+    private final Map<String, Order> orders = java.util.Collections.synchronizedMap(
+            new LinkedHashMap<>(256, 0.75f, true) {
+                @Override
+                protected boolean removeEldestEntry(Map.Entry<String, Order> eldest) {
+                    return size() > MAX_STORED_ORDERS;
+                }
+            });
 
     private final PaymentClient paymentClient;
     private final InventoryClient inventoryClient;

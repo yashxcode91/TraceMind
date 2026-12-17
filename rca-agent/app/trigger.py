@@ -1,4 +1,5 @@
 import logging
+import re
 
 import requests
 
@@ -30,7 +31,8 @@ SCENARIOS = {
 
 def place_test_order(scenario: str, username: str) -> dict:
     payload = dict(SCENARIOS[scenario])
-    payload["customerId"] = f"dashboard-{username}"
+    safe_username = re.sub(r"[^A-Za-z0-9._@-]", "_", username)[:64] or "user"
+    payload["customerId"] = f"dashboard-{safe_username}"
 
     resp = requests.post(
         f"{config.ORDER_SERVICE_URL}/orders",

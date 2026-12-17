@@ -16,8 +16,9 @@ import java.io.IOException;
 import java.util.UUID;
 
 /**
- * Reads (or generates) a traceId for every incoming HTTP request and stores it
- * in SLF4J's MDC. Logback picks up MDC entries automatically and adds them as
+ * Generates a fresh traceId for every public gateway request and stores it in
+ * SLF4J's MDC. Client-supplied IDs are ignored so separate requests cannot be
+ * merged into one transaction. Logback picks up MDC entries automatically and adds them as
  * fields in the JSON log output, so every log line written while handling this
  * request carries the same traceId - that's what lets us stitch together log
  * lines from order-service, payment-service, inventory-service and
@@ -34,11 +35,7 @@ public class TraceIdFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
 
-        String traceId = request.getHeader(TRACE_ID_HEADER);
-        if (traceId == null || traceId.isBlank()) {
-            // No incoming traceId means this service is the entry point of the flow.
-            traceId = UUID.randomUUID().toString();
-        }
+        String traceId = UUID.randomUUID().toString();
 
         try {
             MDC.put(MDC_TRACE_ID_KEY, traceId);

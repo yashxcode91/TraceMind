@@ -16,7 +16,7 @@ public class Order {
     private final double amount;
     private final String customerId;
     private final Instant createdAt;
-    private String status; // PENDING -> PAYMENT_CONFIRMED -> COMPLETED, or FAILED
+    private volatile String status; // PENDING -> PAYMENT_CONFIRMED -> COMPLETED, or FAILED
 
     public Order(String orderId, String traceId, String productId, int quantity, double amount, String customerId) {
         this.orderId = orderId;
