@@ -4,6 +4,7 @@ import com.aiops.orderservice.dto.OrderRequest;
 import com.aiops.orderservice.dto.OrderResponse;
 import com.aiops.orderservice.model.Order;
 import com.aiops.orderservice.service.OrderService;
+import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -22,7 +23,7 @@ public class OrderController {
     // and
     // order-service -> inventory-service
     @PostMapping
-    public ResponseEntity<OrderResponse> placeOrder(@RequestBody OrderRequest request) {
+    public ResponseEntity<OrderResponse> placeOrder(@Valid @RequestBody OrderRequest request) {
         OrderResponse response = orderService.placeOrder(request);
         return ResponseEntity.ok(response);
     }

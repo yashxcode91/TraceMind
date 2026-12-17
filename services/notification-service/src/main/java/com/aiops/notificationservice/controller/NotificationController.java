@@ -3,6 +3,7 @@ package com.aiops.notificationservice.controller;
 import com.aiops.notificationservice.dto.NotificationRequest;
 import com.aiops.notificationservice.dto.NotificationResponse;
 import com.aiops.notificationservice.service.NotificationService;
+import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -20,7 +21,7 @@ public class NotificationController {
     }
 
     @PostMapping
-    public ResponseEntity<NotificationResponse> send(@RequestBody NotificationRequest request) {
+    public ResponseEntity<NotificationResponse> send(@Valid @RequestBody NotificationRequest request) {
         NotificationResponse response = notificationService.send(request);
         return ResponseEntity.ok(response);
     }

@@ -3,6 +3,7 @@ package com.aiops.paymentservice.controller;
 import com.aiops.paymentservice.dto.PaymentRequest;
 import com.aiops.paymentservice.dto.PaymentResponse;
 import com.aiops.paymentservice.service.PaymentService;
+import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -20,7 +21,7 @@ public class PaymentController {
     }
 
     @PostMapping
-    public ResponseEntity<PaymentResponse> charge(@RequestBody PaymentRequest request) {
+    public ResponseEntity<PaymentResponse> charge(@Valid @RequestBody PaymentRequest request) {
         PaymentResponse response = paymentService.charge(request);
         return ResponseEntity.ok(response);
     }

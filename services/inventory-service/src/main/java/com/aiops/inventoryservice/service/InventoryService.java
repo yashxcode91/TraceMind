@@ -6,8 +6,11 @@ import jakarta.annotation.PostConstruct;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -16,6 +19,10 @@ import java.util.concurrent.ConcurrentHashMap;
 public class InventoryService {
 
     private static final Logger log = LoggerFactory.getLogger(InventoryService.class);
+    private static final Set<String> ALLOWED_PRODUCTS = Set.of("PROD-1", "PROD-2", "PROD-3");
+    private static final int MAX_ORDER_QUANTITY = 10_000;
+    private static final int MAX_RESTOCK_QUANTITY = 10_000;
+    private static final int MAX_STOCK_PER_PRODUCT = 1_000_000;
 
     // Phase 1 has no database - stock levels live in memory and reset on restart.
     private final Map<String, Integer> stock = new ConcurrentHashMap<>();
@@ -39,6 +46,9 @@ public class InventoryService {
     public InventoryResponse reserve(InventoryRequest request) {
         String productId = request.productId();
         int quantity = request.quantity();
+        if (!ALLOWED_PRODUCTS.contains(productId) || quantity < 1 || quantity > MAX_ORDER_QUANTITY) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid product or reservation quantity.");
+        }
 
         // compute() runs atomically per key, so concurrent reservations for the
         // same product can't both read the same stale stock count and oversell.
@@ -66,16 +76,21 @@ public class InventoryService {
 
     /**
      * Phase 6: the actuation surface the rca-agent's restock_inventory
-     * playbook acts on. Adds stock to an existing product (creating it if
-     * absent) and returns {before, after} so the caller can record real
+     * playbook acts on. Adds stock to a known product and returns {before, after} so the caller can record real
      * evidence of what changed. Uses compute() for the same reason reserve()
      * does - it is the atomic per-key path, so a restock racing a concurrent
      * reservation can't lose an update.
      */
     public int[] restock(String productId, int quantity) {
+        if (!ALLOWED_PRODUCTS.contains(productId) || quantity < 1 || quantity > MAX_RESTOCK_QUANTITY) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid product or restock quantity.");
+        }
         int[] beforeAfter = new int[2];
         stock.compute(productId, (id, currentStock) -> {
             int available = currentStock == null ? 0 : currentStock;
+            if (available > MAX_STOCK_PER_PRODUCT - quantity) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Product stock limit would be exceeded.");
+            }
             beforeAfter[0] = available;
             beforeAfter[1] = available + quantity;
             return beforeAfter[1];

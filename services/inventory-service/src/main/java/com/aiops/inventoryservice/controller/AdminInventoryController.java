@@ -3,6 +3,7 @@ package com.aiops.inventoryservice.controller;
 import com.aiops.inventoryservice.dto.RestockRequest;
 import com.aiops.inventoryservice.dto.RestockResponse;
 import com.aiops.inventoryservice.service.InventoryService;
+import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -35,7 +36,7 @@ public class AdminInventoryController {
     }
 
     @PostMapping("/restock")
-    public ResponseEntity<RestockResponse> restock(@RequestBody RestockRequest request) {
+    public ResponseEntity<RestockResponse> restock(@Valid @RequestBody RestockRequest request) {
         if (request.productId() == null || request.productId().isBlank() || request.quantity() <= 0) {
             return ResponseEntity.badRequest().build();
         }
